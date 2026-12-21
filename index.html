@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<title>VBT en directo</title><style>
+<title>Análisis de rendimiento</title><style>
 *{box-sizing:border-box}body{margin:0;background:#0b0f14;color:#e8eef5;font:15px system-ui,sans-serif}
 #wrap{position:relative;width:100%;max-width:720px;margin:0 auto;background:#000}
 video,canvas{display:block;width:100%}#ov{position:absolute;inset:0;height:100%}
@@ -10,16 +10,37 @@ label{font-size:13px;color:#9fb0c3}#big{font-size:64px;font-weight:700;text-alig
 #info{text-align:center;color:#9fb0c3;min-height:20px;padding:0 8px}
 table{width:100%;max-width:720px;margin:0 auto;border-collapse:collapse}td,th{padding:6px 8px;text-align:right;border-bottom:1px solid #1d2733}th{color:#9fb0c3;font-weight:500}
 .bad{color:#ff6b6b}
-</style></head><body>
-<div id="wrap"><video id="v" playsinline muted></video><canvas id="ov"></canvas></div>
+
+.menu button{width:100%;padding:22px;font-size:20px;margin-bottom:12px}
+.back{background:#2a3441;margin:8px}
+section{display:none}section.on{display:block}
+video.pl{width:100%;max-height:60vh;background:#000}
+h2{margin:6px 8px;font-size:18px}
+.big2{font-size:34px;font-weight:700;text-align:center}
+</style></head><body><section id="home" class="on"><h2 style="font-size:24px;margin-top:20px">¿Qué quieres analizar?</h2><div class="row menu" style="display:block">
+<button data-go="cmj">Salto (CMJ / SJ / DJ)</button><button data-go="vbt">VBT en directo</button><button data-go="sprint">Sprint</button></div>
+<div class="row" style="color:#6b7c90;font-size:12px">Salto y Sprint: carga un vídeo grabado (240 fps si puedes) y marca los fotogramas. VBT: usa la cámara en directo.</div></section><section id="vbt"><button class="back" data-go="home">← Menú</button><div id="wrap"><video id="v" playsinline muted></video><canvas id="ov"></canvas></div>
 <div id="info">Pulsa «Cámara» para empezar</div>
 <div id="big">–</div><div id="info2" style="text-align:center;color:#9fb0c3">m/s (velocidad media concéntrica)</div>
 <div class="row"><button id="cam">Cámara</button><button id="col" class="g">1 · Elegir marcador</button><button id="cal" class="g">2 · Calibrar</button><button id="go">3 · Iniciar</button></div>
 <div class="row"><label>Largo conocido (cm) <input id="cm" type="number" value="45"></label><label>Carga (kg) <input id="load" type="number" value="0"></label><label>Alerta pérdida % <input id="thr" type="number" value="20"></label><label>Tolerancia color <input id="tol" type="number" value="90"></label></div>
 <div class="row"><button id="newset" class="g">Nueva serie</button><button id="csv" class="g">Exportar CSV</button><label><input type="checkbox" id="voz" checked style="width:auto"> Voz</label></div>
 <table><thead><tr><th>Serie</th><th>Rep</th><th>VMC</th><th>VMP</th><th>Pico</th><th>Pérdida</th></tr></thead><tbody id="tb"></tbody></table>
-<div class="row" style="color:#6b7c90;font-size:12px">Cómo: marca un punto de color vivo en la barra. Pulsa «Elegir marcador» y toca el punto. Pulsa «Calibrar», toca los dos extremos de algo de largo conocido (por ejemplo, el disco de 45 cm) y escribe su largo. Móvil quieto, perpendicular a la barra.</div>
-<script>
+<div class="row" style="color:#6b7c90;font-size:12px">Cómo: marca un punto de color vivo en la barra. Pulsa «Elegir marcador» y toca el punto. Pulsa «Calibrar», toca los dos extremos de algo de largo conocido (por ejemplo, el disco de 45 cm) y escribe su largo. Móvil quieto, perpendicular a la barra.</div></section><section id="cmj"><button class="back" data-go="home">← Menú</button><h2>Salto: altura por tiempo de vuelo</h2>
+<div class="row"><input type="file" id="cmj-f" accept="video/*" style="width:100%"></div>
+<video id="cmj-v" class="pl" playsinline controls muted></video>
+<div class="row"><label>fps del archivo <input id="cmj-ff" type="number" value="30"></label><label>fps al grabar <input id="cmj-rf" type="number" value="240"></label><label>Tipo <input id="cmj-ty" value="CMJ" style="width:60px"></label></div>
+<div class="row"><button class="g" data-st="cmj:-10">−10</button><button class="g" data-st="cmj:-1">−1</button><button class="g" data-st="cmj:1">+1</button><button class="g" data-st="cmj:10">+10</button><span id="cmj-fr" style="color:#9fb0c3"></span></div>
+<div class="row"><button id="cmj-to">Marcar despegue</button><button id="cmj-ld">Marcar aterrizaje</button></div><div class="big2" id="cmj-res">–</div>
+<table><thead><tr><th>Salto</th><th>Frames</th><th>Vuelo (s)</th><th>Altura (cm)</th></tr></thead><tbody id="cmj-tb"></tbody></table>
+<div class="row"><button class="g" id="cmj-csv">Exportar CSV</button><button class="g" id="cmj-clr">Borrar</button></div></section><section id="sprint"><button class="back" data-go="home">← Menú</button><h2>Sprint: tiempos y velocidades por tramos</h2>
+<div class="row"><input type="file" id="sprint-f" accept="video/*" style="width:100%"></div>
+<video id="sprint-v" class="pl" playsinline controls muted></video>
+<div class="row"><label>fps del archivo <input id="sprint-ff" type="number" value="30"></label><label>fps al grabar <input id="sprint-rf" type="number" value="240"></label></div>
+<div class="row"><button class="g" data-st="sprint:-10">−10</button><button class="g" data-st="sprint:-1">−1</button><button class="g" data-st="sprint:1">+1</button><button class="g" data-st="sprint:10">+10</button><span id="sprint-fr" style="color:#9fb0c3"></span></div>
+<div class="row"><button id="sprint-st">Marcar salida</button><label>Distancia (m) <input id="sprint-d" type="number" value="5"></label><button id="sprint-mk">Marcar paso</button></div><div class="big2" id="sprint-res">–</div>
+<table><thead><tr><th>Dist (m)</th><th>Tiempo (s)</th><th>Parcial (s)</th><th>Vel. tramo (m/s)</th></tr></thead><tbody id="sprint-tb"></tbody></table>
+<div class="row"><button class="g" id="sprint-csv">Exportar CSV</button><button class="g" id="sprint-clr">Borrar</button></div></section><script>
 // Núcleo de detección de repeticiones. y en metros (arriba = positivo), t en segundos.
 function makeAnalyzer(opts){
   const o=Object.assign({minROM:0.15,startV:0.08,minDur:0.15},opts||{});
@@ -89,4 +110,32 @@ function onRep(r){const n=reps.filter(x=>x.set===setN).length+1;best=Math.max(be
 $('newset').onclick=()=>{setN++;best=0;an.reset();t0=null;say('Serie '+setN)};
 $('csv').onclick=()=>{const rows=['serie,rep,carga_kg,vmc_ms,vmp_ms,pico_ms,recorrido_m,perdida_pct',...reps.map(r=>[r.set,r.rep,r.load,r.mcv.toFixed(3),r.mpv.toFixed(3),r.peak.toFixed(3),r.rom.toFixed(3),r.loss.toFixed(1)].join(','))];
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rows.join('\n')],{type:'text/csv'}));a.download='vbt_'+new Date().toISOString().slice(0,16)+'.csv';a.click()};
+
+const secs=document.querySelectorAll('section');
+function go(n){secs.forEach(s=>s.classList.toggle('on',s.id===n));if(n!=='vbt'&&v.srcObject){v.srcObject.getTracks().forEach(t=>t.stop());v.srcObject=null;ref=null;running=false}window.scrollTo(0,0)}
+document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
+function player(p){const V=$(p+'-v'),st={};
+ $(p+'-f').onchange=e=>{const f=e.target.files[0];if(f){V.src=URL.createObjectURL(f);V.onloadedmetadata=()=>{V.pause();show()}}};
+ const show=()=>{$(p+'-fr').textContent='fotograma '+Math.round(V.currentTime*$(p+'-ff').value)};
+ V.addEventListener('timeupdate',show);V.addEventListener('seeked',show);
+ document.querySelectorAll('[data-st^="'+p+':"]').forEach(b=>b.onclick=()=>{V.pause();V.currentTime=Math.max(0,V.currentTime+(+b.dataset.st.split(':')[1])/$(p+'-ff').value)});
+ const fr=()=>Math.round(V.currentTime*$(p+'-ff').value),rf=()=>+$(p+'-rf').value;
+ return{V,fr,rf};}
+const G=9.81;
+(function(){const P=player('cmj');let to=null,rows=[];
+ $('cmj-to').onclick=()=>{to=P.fr();$('cmj-res').textContent='Despegue en fotograma '+to+'. Ahora marca aterrizaje.'};
+ $('cmj-ld').onclick=()=>{if(to===null){$('cmj-res').textContent='Marca primero el despegue';return}const n=P.fr()-to;if(n<=0){$('cmj-res').textContent='El aterrizaje debe ser posterior';return}
+  const t=n/P.rf(),h=G*t*t/8*100;rows.push({ty:$('cmj-ty').value,n,t,h});to=null;$('cmj-res').textContent=h.toFixed(1)+' cm';
+  $('cmj-tb').insertAdjacentHTML('afterbegin',`<tr><td>${rows.length} ${$('cmj-ty').value}</td><td>${n}</td><td>${t.toFixed(3)}</td><td>${h.toFixed(1)}</td></tr>`)};
+ $('cmj-clr').onclick=()=>{rows=[];to=null;$('cmj-tb').innerHTML='';$('cmj-res').textContent='–'};
+ $('cmj-csv').onclick=()=>dl('salto.csv',['n,tipo,frames,vuelo_s,altura_cm',...rows.map((r,i)=>[i+1,r.ty,r.n,r.t.toFixed(4),r.h.toFixed(2)].join(','))])})();
+(function(){const P=player('sprint');let s0=null,m=[];
+ $('sprint-st').onclick=()=>{s0=P.fr();m=[];$('sprint-tb').innerHTML='';$('sprint-res').textContent='Salida en fotograma '+s0};
+ $('sprint-mk').onclick=()=>{if(s0===null){$('sprint-res').textContent='Marca primero la salida';return}const d=+$('sprint-d').value,t=(P.fr()-s0)/P.rf();
+  const pr=m.length?m[m.length-1]:{d:0,t:0};if(t<=pr.t||d<=pr.d){$('sprint-res').textContent='Distancia y tiempo deben ir creciendo';return}
+  const sp=t-pr.t,vel=(d-pr.d)/sp;m.push({d,t,sp,vel});$('sprint-res').textContent=vel.toFixed(2)+' m/s';
+  $('sprint-tb').insertAdjacentHTML('beforeend',`<tr><td>${d}</td><td>${t.toFixed(3)}</td><td>${sp.toFixed(3)}</td><td>${vel.toFixed(2)}</td></tr>`);$('sprint-d').value=d+(m.length>1?d-m[m.length-2].d:5)};
+ $('sprint-clr').onclick=()=>{s0=null;m=[];$('sprint-tb').innerHTML='';$('sprint-res').textContent='–'};
+ $('sprint-csv').onclick=()=>dl('sprint.csv',['dist_m,tiempo_s,parcial_s,vel_tramo_ms',...m.map(r=>[r.d,r.t.toFixed(4),r.sp.toFixed(4),r.vel.toFixed(3)].join(','))])})();
+function dl(n,rows){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rows.join('\n')],{type:'text/csv'}));a.download=n;a.click()}
 </script></body></html>
