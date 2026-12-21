@@ -51,7 +51,7 @@ details summary{color:var(--mut);font-size:14px;padding:6px 2px}
 <h3>Intentos</h3><div class="card"><table><thead><tr><th>Tipo</th><th>Vuelo s</th><th>Altura cm</th><th id="cmj-x">Pot. W</th></tr></thead><tbody id="cmj-tb"></tbody></table><div class="empty" id="cmj-em">Sin intentos todavía</div></div>
 <div class="btns"><button class="sec" id="cmj-csv">Exportar CSV</button><button class="sec" id="cmj-clr">Borrar todo</button></div>
 <details class="card" style="margin-top:12px"><summary>Ajustes</summary><div class="grid" style="margin-top:8px">
-<label><span>fps del archivo</span><input id="cmj-ff" type="number" inputmode="decimal" value="30"></label><label><span>fps al grabar</span><input id="cmj-rf" type="number" inputmode="decimal" value="240"></label><label><span>Masa (kg)</span><input id="cmj-ms" type="number" inputmode="decimal" value="75"></label></div>
+<label><span>fps del archivo (auto)</span><input id="cmj-ff" type="number" inputmode="decimal" value="30"></label><label><span>fps al grabar</span><input id="cmj-rf" type="number" inputmode="decimal" value="240"></label><label><span>Masa (kg)</span><input id="cmj-ms" type="number" inputmode="decimal" value="75"></label></div>
 <div class="hint">fps del archivo = los que tiene el vídeo al reproducirse (los de cámara lenta suelen ser 30). fps al grabar = 240 si grabaste en cámara lenta. La potencia es una estimación (Sayers).</div></details></section>
 
 <section id="vbt"><h1>VBT en directo</h1>
@@ -83,7 +83,7 @@ details summary{color:var(--mut);font-size:14px;padding:6px 2px}
 <div class="card" id="sprint-fit" hidden></div>
 <div class="btns"><button class="sec" id="sprint-csv">Exportar CSV</button><button class="sec" id="sprint-clr">Borrar todo</button></div>
 <details class="card" style="margin-top:12px"><summary>Ajustes</summary><div class="grid" style="margin-top:8px">
-<label><span>fps del archivo</span><input id="sprint-ff" type="number" inputmode="decimal" value="30"></label><label><span>fps al grabar</span><input id="sprint-rf" type="number" inputmode="decimal" value="240"></label></div></details></section>
+<label><span>fps del archivo (auto)</span><input id="sprint-ff" type="number" inputmode="decimal" value="30"></label><label><span>fps al grabar</span><input id="sprint-rf" type="number" inputmode="decimal" value="240"></label></div></details></section>
 </main>
 <div id="toast"></div>
 <nav><button data-go="cmj" class="on"><svg viewBox="0 0 24 24"><path d="M12 20V6M6 12l6-6 6 6M5 20h14"/></svg>Salto</button><button data-go="vbt"><svg viewBox="0 0 24 24"><path d="M3 9v6M6 7v10M18 7v10M21 9v6M6 12h12"/></svg>VBT</button><button data-go="sprint"><svg viewBox="0 0 24 24"><circle cx="14" cy="5" r="2"/><path d="M9 21l3-6-3-3 3-4 4 3 3 1M8 10l-3 2"/></svg>Sprint</button></nav>
@@ -143,7 +143,19 @@ function player(p){const V=$(p+'-v'),sl=$(p+'-sl'),ff=()=>Math.max(1,+$(p+'-ff')
  const fr=()=>Math.round(V.currentTime*ff());
  const label=()=>{$(p+'-fr').textContent='Fotograma '+fr()+' de '+total+' · '+(V.currentTime).toFixed(3)+' s'};
  const seek=k=>{k=Math.max(0,Math.min(total,k));V.currentTime=(k+.5)/ff();sl.value=k};
- $(p+'-f').onchange=e=>{const f=e.target.files[0];if(!f)return;V.src=URL.createObjectURL(f);V.onloadedmetadata=()=>{total=Math.max(1,Math.floor(V.duration*ff())-1);sl.max=total;$(p+'-st').hidden=false;$(p+'-ctl').hidden=false;seek(0);toast('Vídeo cargado ('+total+' fotogramas)')};V.onerror=()=>toast('No se pudo abrir el vídeo')};
+ $(p+'-f').onchange=e=>{const f=e.target.files[0];if(!f)return;V.src=URL.createObjectURL(f);V.onloadedmetadata=()=>{$(p+'-st').hidden=false;$(p+'-ctl').hidden=false;detect()};V.onerror=()=>toast('No se pudo abrir el vídeo')};
+
+ const setFps=(d)=>{const el=$(p+'-ff');el.value=d;total=Math.max(1,Math.floor(V.duration*ff())-1);sl.max=total;seek(0)};
+ function detect(){total=Math.max(1,Math.floor(V.duration*ff())-1);sl.max=total;seek(0);
+  if(!V.requestVideoFrameCallback){toast('Pon los fps del archivo en Ajustes');return}
+  toast('Detectando fps…');const ts=[];let done=false;
+  const fin=()=>{if(done)return;done=true;V.pause();const d=[];for(let i=1;i<ts.length;i++){const x=ts[i]-ts[i-1];if(x>1e-4)d.push(x)}
+   if(d.length<4){setFps(+$(p+'-ff').value||30);toast('No pude detectar los fps. Revísalos en Ajustes');return}
+   d.sort((a,b)=>a-b);const f=Math.round(1/d[d.length>>1]);setFps(f);
+   if(f>=100){$(p+'-rf').value=f;toast('Detectado: '+f+' fps')}else toast('Detectado: '+f+' fps en el archivo. Si grabaste en cámara lenta, pon los fps al grabar en Ajustes');
+   try{S[p+'-ff']=f;localStorage.setItem(SK,JSON.stringify(S))}catch(e){}};
+  const cb=(n,md)=>{ts.push(md.mediaTime);if(ts.length>=24)fin();else if(!done)V.requestVideoFrameCallback(cb)};
+  V.currentTime=0;V.playbackRate=1;V.requestVideoFrameCallback(cb);V.play().catch(()=>fin());setTimeout(fin,2500)}
  ['seeked','timeupdate'].forEach(ev=>V.addEventListener(ev,label));
  sl.oninput=()=>seek(+sl.value);
  [...document.querySelectorAll('[data-s^="'+p+':"]')].forEach(b=>{const d=+b.dataset.s.split(':')[1];let h,iv;
