@@ -21,7 +21,9 @@ button:active{transform:scale(.97)}button.sec{background:var(--card2);color:var(
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.chip{height:36px;padding:0 12px;border-radius:18px;font-size:14px;background:var(--card2);color:var(--tx);border:1px solid var(--line);flex:none}.chip.on{background:var(--acc);border-color:var(--acc)}
 .pill{display:inline-flex;align-items:center;gap:6px;font-size:13px;padding:5px 10px;border-radius:99px;background:var(--card2);color:var(--mut)}.pill.ok{color:var(--ok)}.pill i{width:8px;height:8px;border-radius:50%;background:currentColor}
 .stage{position:relative;background:#000;border-radius:var(--r);overflow:hidden;margin-bottom:12px}
-.stage video,.stage canvas{display:block;width:100%}.stage canvas{position:absolute;inset:0;height:100%}
+.stage video,.stage canvas{display:block;width:100%}#cmj-v,#sprint-v{max-height:38vh;object-fit:contain;background:#000}
+.stick{position:sticky;bottom:calc(var(--nav) + env(safe-area-inset-bottom) + 6px);z-index:4;box-shadow:0 -8px 20px rgba(0,0,0,.5)}
+.arrows button{height:56px;font-size:20px}.stage canvas{position:absolute;inset:0;height:100%}
 .hud{position:absolute;left:0;right:0;bottom:0;padding:10px 14px;background:linear-gradient(transparent,rgba(0,0,0,.75));display:flex;align-items:flex-end;justify-content:space-between;pointer-events:none}
 .hud b{font-size:54px;line-height:1;font-variant-numeric:tabular-nums}.hud small{font-size:13px;color:#cbd5e1}
 .res{text-align:center;padding:14px 6px}.res b{display:block;font-size:46px;line-height:1.05;font-variant-numeric:tabular-nums}.res small{color:var(--mut)}
@@ -39,8 +41,8 @@ details summary{color:var(--mut);font-size:14px;padding:6px 2px}
 <div class="card"><label><span>Vídeo del salto</span><input type="file" id="cmj-f" accept="video/*"></label>
 <div class="hint">Grábalo de frente o de lado, con los pies visibles y en cámara lenta a 240 fps si puedes.</div></div>
 <div class="stage" id="cmj-st" hidden><video id="cmj-v" playsinline muted></video></div>
-<div class="card" id="cmj-ctl" hidden>
-<input type="range" id="cmj-sl" min="0" value="0" step="1"><div class="btns" style="margin:6px 0 10px"><button class="sec" data-s="cmj:-10">−10</button><button class="sec" data-s="cmj:-1">◀ 1</button><button class="sec" data-s="cmj:1">1 ▶</button><button class="sec" data-s="cmj:10">+10</button></div>
+<div class="card stick" id="cmj-ctl" hidden>
+<input type="range" id="cmj-sl" min="0" value="0" step="1"><div class="btns arrows" style="margin:6px 0"><button class="sec" data-s="cmj:-10">−10</button><button class="sec" data-s="cmj:-1">◀</button><button class="sec" data-s="cmj:1">▶</button><button class="sec" data-s="cmj:10">+10</button></div>
 <div class="hint" id="cmj-fr" style="text-align:center"></div>
 <div class="chips" id="cmj-ty"><button class="chip on">CMJ</button><button class="chip">SJ</button><button class="chip">Abalakov</button><button class="chip">DJ</button></div>
 <button id="cmj-mk" style="width:100%">Marcar despegue</button>
@@ -69,8 +71,8 @@ details summary{color:var(--mut);font-size:14px;padding:6px 2px}
 <div class="card"><label><span>Vídeo del sprint</span><input type="file" id="sprint-f" accept="video/*"></label>
 <div class="hint">Cámara fija, perpendicular a la calle, con conos o picas a distancias conocidas.</div></div>
 <div class="stage" id="sprint-st" hidden><video id="sprint-v" playsinline muted></video></div>
-<div class="card" id="sprint-ctl" hidden>
-<input type="range" id="sprint-sl" min="0" value="0" step="1"><div class="btns" style="margin:6px 0 10px"><button class="sec" data-s="sprint:-10">−10</button><button class="sec" data-s="sprint:-1">◀ 1</button><button class="sec" data-s="sprint:1">1 ▶</button><button class="sec" data-s="sprint:10">+10</button></div>
+<div class="card stick" id="sprint-ctl" hidden>
+<input type="range" id="sprint-sl" min="0" value="0" step="1"><div class="btns arrows" style="margin:6px 0"><button class="sec" data-s="sprint:-10">−10</button><button class="sec" data-s="sprint:-1">◀</button><button class="sec" data-s="sprint:1">▶</button><button class="sec" data-s="sprint:10">+10</button></div>
 <div class="hint" id="sprint-fr" style="text-align:center"></div>
 <button id="sprint-st0" style="width:100%">Marcar salida</button>
 <div class="chips" id="sprint-ch"><button class="chip">5</button><button class="chip">10</button><button class="chip">15</button><button class="chip">20</button><button class="chip">30</button><button class="chip">40</button></div>
@@ -149,6 +151,7 @@ function player(p){const V=$(p+'-v'),sl=$(p+'-sl'),ff=()=>Math.max(1,+$(p+'-ff')
   const end=()=>{clearTimeout(h);clearInterval(iv)};b.onpointerup=b.onpointerleave=b.onpointercancel=end});
  ff&&$(p+'-ff').addEventListener('change',()=>{if(V.src){total=Math.max(1,Math.floor(V.duration*ff())-1);sl.max=total;seek(fr())}});
  return{fr,rf,V}}
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'&&e.target.type!=='range')return;const m={ArrowLeft:-1,ArrowRight:1}[e.key];if(!m||(cur!=='cmj'&&cur!=='sprint'))return;const b=document.querySelector('[data-s="'+cur+':'+m*(e.shiftKey?10:1)+'"]');if(b){e.preventDefault();b.dispatchEvent(new PointerEvent('pointerdown'));b.dispatchEvent(new PointerEvent('pointerup'))}});
 /* SALTO */
 (function(){const P=player('cmj');let type='CMJ',marks=[],rows=[];
  const need=()=>type==='DJ'?['1er contacto','despegue','aterrizaje']:['despegue','aterrizaje'];
