@@ -1,46 +1,91 @@
-<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<title>Análisis de rendimiento</title><style>
-*{box-sizing:border-box}body{margin:0;background:#0b0f14;color:#e8eef5;font:15px system-ui,sans-serif}
-#wrap{position:relative;width:100%;max-width:720px;margin:0 auto;background:#000}
-video,canvas{display:block;width:100%}#ov{position:absolute;inset:0;height:100%}
-.row{display:flex;gap:8px;flex-wrap:wrap;padding:8px;max-width:720px;margin:0 auto;align-items:center}
-button{background:#1f6feb;color:#fff;border:0;border-radius:8px;padding:10px 14px;font-size:15px}button.g{background:#2a3441}button.r{background:#c0392b}
-input{width:70px;background:#161d27;color:#fff;border:1px solid #2a3441;border-radius:6px;padding:8px}
-label{font-size:13px;color:#9fb0c3}#big{font-size:64px;font-weight:700;text-align:center;line-height:1.1}
-#info{text-align:center;color:#9fb0c3;min-height:20px;padding:0 8px}
-table{width:100%;max-width:720px;margin:0 auto;border-collapse:collapse}td,th{padding:6px 8px;text-align:right;border-bottom:1px solid #1d2733}th{color:#9fb0c3;font-weight:500}
-.bad{color:#ff6b6b}
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a0e14"><title>Rendimiento · Salto, VBT y Sprint</title>
+<style>
+:root{--bg:#0a0e14;--card:#131a24;--card2:#1a2331;--line:#243044;--tx:#eaf0f7;--mut:#8da0b5;--acc:#3b82f6;--ok:#34d399;--warn:#fbbf24;--bad:#f87171;--r:14px;--nav:64px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.35 system-ui,-apple-system,Roboto,sans-serif;overscroll-behavior:none}
+main{max-width:640px;margin:0 auto;padding:12px 12px calc(var(--nav) + 24px + env(safe-area-inset-bottom))}
+section{display:none;animation:in .22s ease-out}section.on{display:block}
+@keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+h1{font-size:20px;margin:6px 2px 12px}h3{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin:18px 4px 8px;font-weight:600}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+label{display:block;font-size:12px;color:var(--mut)}label span{display:block;margin-bottom:4px}
+input,select{width:100%;height:44px;background:var(--card2);color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:0 10px;font-size:16px}
+input[type=range]{padding:0;height:36px;accent-color:var(--acc)}input[type=file]{height:auto;padding:10px}
+button{height:48px;border:0;border-radius:12px;background:var(--acc);color:#fff;font-size:16px;font-weight:600;padding:0 16px;touch-action:manipulation;transition:transform .08s,opacity .15s}
+button:active{transform:scale(.97)}button.sec{background:var(--card2);color:var(--tx);border:1px solid var(--line)}button.bad{background:#b91c1c}button:disabled{opacity:.4}
+.btns{display:flex;gap:8px;flex-wrap:wrap}.btns>*{flex:1;min-width:0}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.chip{height:36px;padding:0 12px;border-radius:18px;font-size:14px;background:var(--card2);color:var(--tx);border:1px solid var(--line);flex:none}.chip.on{background:var(--acc);border-color:var(--acc)}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:13px;padding:5px 10px;border-radius:99px;background:var(--card2);color:var(--mut)}.pill.ok{color:var(--ok)}.pill i{width:8px;height:8px;border-radius:50%;background:currentColor}
+.stage{position:relative;background:#000;border-radius:var(--r);overflow:hidden;margin-bottom:12px}
+.stage video,.stage canvas{display:block;width:100%}.stage canvas{position:absolute;inset:0;height:100%}
+.hud{position:absolute;left:0;right:0;bottom:0;padding:10px 14px;background:linear-gradient(transparent,rgba(0,0,0,.75));display:flex;align-items:flex-end;justify-content:space-between;pointer-events:none}
+.hud b{font-size:54px;line-height:1;font-variant-numeric:tabular-nums}.hud small{font-size:13px;color:#cbd5e1}
+.res{text-align:center;padding:14px 6px}.res b{display:block;font-size:46px;line-height:1.05;font-variant-numeric:tabular-nums}.res small{color:var(--mut)}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:15px}th{font-size:12px;color:var(--mut);font-weight:500;text-align:right;padding:6px}td{padding:9px 6px;text-align:right;border-top:1px solid var(--line)}th:first-child,td:first-child{text-align:left}
+tr.bad td{color:var(--bad)}.empty{color:var(--mut);text-align:center;padding:16px;font-size:14px}
+nav{position:fixed;left:0;right:0;bottom:0;height:calc(var(--nav) + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);background:rgba(10,14,20,.96);border-top:1px solid var(--line);display:flex;backdrop-filter:blur(8px);z-index:5}
+nav button{flex:1;height:var(--nav);background:none;color:var(--mut);border-radius:0;font-size:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-weight:500}
+nav button svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}nav button.on{color:var(--acc)}
+#toast{position:fixed;left:50%;bottom:calc(var(--nav) + 20px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:#1e293b;border:1px solid var(--line);padding:10px 16px;border-radius:12px;opacity:0;pointer-events:none;transition:.25s;z-index:9;max-width:90vw;text-align:center;font-size:14px}#toast.on{opacity:1;transform:translate(-50%,0)}
+.hint{font-size:13px;color:var(--mut);margin:6px 2px}
+details summary{color:var(--mut);font-size:14px;padding:6px 2px}
+</style></head><body><main>
 
-.menu button{width:100%;padding:22px;font-size:20px;margin-bottom:12px}
-.back{background:#2a3441;margin:8px}
-section{display:none}section.on{display:block}
-video.pl{width:100%;max-height:60vh;background:#000}
-h2{margin:6px 8px;font-size:18px}
-.big2{font-size:34px;font-weight:700;text-align:center}
-</style></head><body><section id="home" class="on"><h2 style="font-size:24px;margin-top:20px">¿Qué quieres analizar?</h2><div class="row menu" style="display:block">
-<button data-go="cmj">Salto (CMJ / SJ / DJ)</button><button data-go="vbt">VBT en directo</button><button data-go="sprint">Sprint</button></div>
-<div class="row" style="color:#6b7c90;font-size:12px">Salto y Sprint: carga un vídeo grabado (240 fps si puedes) y marca los fotogramas. VBT: usa la cámara en directo.</div></section><section id="vbt"><button class="back" data-go="home">← Menú</button><div id="wrap"><video id="v" playsinline muted></video><canvas id="ov"></canvas></div>
-<div id="info">Pulsa «Cámara» para empezar</div>
-<div id="big">–</div><div id="info2" style="text-align:center;color:#9fb0c3">m/s (velocidad media concéntrica)</div>
-<div class="row"><button id="cam">Cámara</button><button id="col" class="g">1 · Elegir marcador</button><button id="cal" class="g">2 · Calibrar</button><button id="go">3 · Iniciar</button></div>
-<div class="row"><label>Largo conocido (cm) <input id="cm" type="number" value="45"></label><label>Carga (kg) <input id="load" type="number" value="0"></label><label>Alerta pérdida % <input id="thr" type="number" value="20"></label><label>Tolerancia color <input id="tol" type="number" value="90"></label></div>
-<div class="row"><button id="newset" class="g">Nueva serie</button><button id="csv" class="g">Exportar CSV</button><label><input type="checkbox" id="voz" checked style="width:auto"> Voz</label></div>
-<table><thead><tr><th>Serie</th><th>Rep</th><th>VMC</th><th>VMP</th><th>Pico</th><th>Pérdida</th></tr></thead><tbody id="tb"></tbody></table>
-<div class="row" style="color:#6b7c90;font-size:12px">Cómo: marca un punto de color vivo en la barra. Pulsa «Elegir marcador» y toca el punto. Pulsa «Calibrar», toca los dos extremos de algo de largo conocido (por ejemplo, el disco de 45 cm) y escribe su largo. Móvil quieto, perpendicular a la barra.</div></section><section id="cmj"><button class="back" data-go="home">← Menú</button><h2>Salto: altura por tiempo de vuelo</h2>
-<div class="row"><input type="file" id="cmj-f" accept="video/*" style="width:100%"></div>
-<video id="cmj-v" class="pl" playsinline controls muted></video>
-<div class="row"><label>fps del archivo <input id="cmj-ff" type="number" value="30"></label><label>fps al grabar <input id="cmj-rf" type="number" value="240"></label><label>Tipo <input id="cmj-ty" value="CMJ" style="width:60px"></label></div>
-<div class="row"><button class="g" data-st="cmj:-10">−10</button><button class="g" data-st="cmj:-1">−1</button><button class="g" data-st="cmj:1">+1</button><button class="g" data-st="cmj:10">+10</button><span id="cmj-fr" style="color:#9fb0c3"></span></div>
-<div class="row"><button id="cmj-to">Marcar despegue</button><button id="cmj-ld">Marcar aterrizaje</button></div><div class="big2" id="cmj-res">–</div>
-<table><thead><tr><th>Salto</th><th>Frames</th><th>Vuelo (s)</th><th>Altura (cm)</th></tr></thead><tbody id="cmj-tb"></tbody></table>
-<div class="row"><button class="g" id="cmj-csv">Exportar CSV</button><button class="g" id="cmj-clr">Borrar</button></div></section><section id="sprint"><button class="back" data-go="home">← Menú</button><h2>Sprint: tiempos y velocidades por tramos</h2>
-<div class="row"><input type="file" id="sprint-f" accept="video/*" style="width:100%"></div>
-<video id="sprint-v" class="pl" playsinline controls muted></video>
-<div class="row"><label>fps del archivo <input id="sprint-ff" type="number" value="30"></label><label>fps al grabar <input id="sprint-rf" type="number" value="240"></label></div>
-<div class="row"><button class="g" data-st="sprint:-10">−10</button><button class="g" data-st="sprint:-1">−1</button><button class="g" data-st="sprint:1">+1</button><button class="g" data-st="sprint:10">+10</button><span id="sprint-fr" style="color:#9fb0c3"></span></div>
-<div class="row"><button id="sprint-st">Marcar salida</button><label>Distancia (m) <input id="sprint-d" type="number" value="5"></label><button id="sprint-mk">Marcar paso</button></div><div class="big2" id="sprint-res">–</div>
-<table><thead><tr><th>Dist (m)</th><th>Tiempo (s)</th><th>Parcial (s)</th><th>Vel. tramo (m/s)</th></tr></thead><tbody id="sprint-tb"></tbody></table>
-<div class="row"><button class="g" id="sprint-csv">Exportar CSV</button><button class="g" id="sprint-clr">Borrar</button></div></section><script>
+<section id="cmj" class="on"><h1>Salto</h1>
+<div class="card"><label><span>Vídeo del salto</span><input type="file" id="cmj-f" accept="video/*"></label>
+<div class="hint">Grábalo de frente o de lado, con los pies visibles y en cámara lenta a 240 fps si puedes.</div></div>
+<div class="stage" id="cmj-st" hidden><video id="cmj-v" playsinline muted></video></div>
+<div class="card" id="cmj-ctl" hidden>
+<input type="range" id="cmj-sl" min="0" value="0" step="1"><div class="btns" style="margin:6px 0 10px"><button class="sec" data-s="cmj:-10">−10</button><button class="sec" data-s="cmj:-1">◀ 1</button><button class="sec" data-s="cmj:1">1 ▶</button><button class="sec" data-s="cmj:10">+10</button></div>
+<div class="hint" id="cmj-fr" style="text-align:center"></div>
+<div class="chips" id="cmj-ty"><button class="chip on">CMJ</button><button class="chip">SJ</button><button class="chip">Abalakov</button><button class="chip">DJ</button></div>
+<button id="cmj-mk" style="width:100%">Marcar despegue</button>
+<div class="btns" style="margin-top:8px"><button class="sec" id="cmj-un">Deshacer</button></div></div>
+<div class="card res"><b id="cmj-res">–</b><small id="cmj-sub">cm de altura</small></div>
+<h3>Intentos</h3><div class="card"><table><thead><tr><th>Tipo</th><th>Vuelo s</th><th>Altura cm</th><th id="cmj-x">Pot. W</th></tr></thead><tbody id="cmj-tb"></tbody></table><div class="empty" id="cmj-em">Sin intentos todavía</div></div>
+<div class="btns"><button class="sec" id="cmj-csv">Exportar CSV</button><button class="sec" id="cmj-clr">Borrar todo</button></div>
+<details class="card" style="margin-top:12px"><summary>Ajustes</summary><div class="grid" style="margin-top:8px">
+<label><span>fps del archivo</span><input id="cmj-ff" type="number" inputmode="decimal" value="30"></label><label><span>fps al grabar</span><input id="cmj-rf" type="number" inputmode="decimal" value="240"></label><label><span>Masa (kg)</span><input id="cmj-ms" type="number" inputmode="decimal" value="75"></label></div>
+<div class="hint">fps del archivo = los que tiene el vídeo al reproducirse (los de cámara lenta suelen ser 30). fps al grabar = 240 si grabaste en cámara lenta. La potencia es una estimación (Sayers).</div></details></section>
+
+<section id="vbt"><h1>VBT en directo</h1>
+<div class="stage" id="vbt-st"><video id="v" playsinline muted></video><canvas id="ov"></canvas>
+<div class="hud"><div><b id="big">–</b> <small>m/s</small></div><div style="text-align:right"><small id="hud2">Serie 1</small><br><small id="fpsl"></small></div></div></div>
+<div class="card"><div class="chips" style="margin-top:0"><span class="pill" id="p-cam"><i></i>Cámara</span><span class="pill" id="p-col"><i></i>Marcador</span><span class="pill" id="p-cal"><i></i>Calibración</span></div>
+<div class="btns" style="margin-top:8px"><button id="cam">Activar cámara</button><button class="sec" id="col" disabled>Elegir marcador</button><button class="sec" id="cal" disabled>Calibrar</button></div>
+<div class="hint" id="info">Pega un círculo de color vivo en el extremo de la barra y activa la cámara.</div></div>
+<button id="go" style="width:100%;height:56px;font-size:18px" disabled>Iniciar serie</button>
+<h3>Resultados de la serie</h3><div class="card"><div class="grid" id="sum" style="margin-bottom:8px"></div><table><thead><tr><th>Rep</th><th>VMC</th><th>VMP</th><th>Pico</th><th>Pérd.</th></tr></thead><tbody id="tb"></tbody></table><div class="empty" id="vem">Aún no hay repeticiones</div></div>
+<div class="btns"><button class="sec" id="newset">Nueva serie</button><button class="sec" id="csv">Exportar CSV</button></div>
+<details class="card" style="margin-top:12px"><summary>Ajustes</summary><div class="grid" style="margin-top:8px">
+<label><span>Largo calibración (cm)</span><input id="cm" type="number" inputmode="decimal" value="45"></label><label><span>Carga (kg)</span><input id="load" type="number" inputmode="decimal" value="0"></label><label><span>Alerta pérdida (%)</span><input id="thr" type="number" inputmode="decimal" value="20"></label><label><span>Tolerancia color</span><input id="tol" type="number" inputmode="decimal" value="90"></label></div>
+<label style="margin-top:10px;display:flex;gap:8px;align-items:center"><input type="checkbox" id="voz" checked style="width:22px;height:22px"> Decir la velocidad en voz alta</label></details></section>
+
+<section id="sprint"><h1>Sprint</h1>
+<div class="card"><label><span>Vídeo del sprint</span><input type="file" id="sprint-f" accept="video/*"></label>
+<div class="hint">Cámara fija, perpendicular a la calle, con conos o picas a distancias conocidas.</div></div>
+<div class="stage" id="sprint-st" hidden><video id="sprint-v" playsinline muted></video></div>
+<div class="card" id="sprint-ctl" hidden>
+<input type="range" id="sprint-sl" min="0" value="0" step="1"><div class="btns" style="margin:6px 0 10px"><button class="sec" data-s="sprint:-10">−10</button><button class="sec" data-s="sprint:-1">◀ 1</button><button class="sec" data-s="sprint:1">1 ▶</button><button class="sec" data-s="sprint:10">+10</button></div>
+<div class="hint" id="sprint-fr" style="text-align:center"></div>
+<button id="sprint-st0" style="width:100%">Marcar salida</button>
+<div class="chips" id="sprint-ch"><button class="chip">5</button><button class="chip">10</button><button class="chip">15</button><button class="chip">20</button><button class="chip">30</button><button class="chip">40</button></div>
+<div class="btns"><label style="flex:0 0 110px"><span>Distancia (m)</span><input id="sprint-d" type="number" inputmode="decimal" value="5"></label><button id="sprint-mk" style="align-self:flex-end" disabled>Marcar paso</button></div>
+<div class="btns" style="margin-top:8px"><button class="sec" id="sprint-un">Deshacer</button></div></div>
+<div class="card res"><b id="sprint-res">–</b><small id="sprint-sub">velocidad del último tramo</small></div>
+<h3>Tramos</h3><div class="card"><table><thead><tr><th>Dist m</th><th>Tiempo s</th><th>Parcial s</th><th>m/s</th></tr></thead><tbody id="sprint-tb"></tbody></table><div class="empty" id="sprint-em">Marca la salida y los pasos</div></div>
+<div class="card" id="sprint-fit" hidden></div>
+<div class="btns"><button class="sec" id="sprint-csv">Exportar CSV</button><button class="sec" id="sprint-clr">Borrar todo</button></div>
+<details class="card" style="margin-top:12px"><summary>Ajustes</summary><div class="grid" style="margin-top:8px">
+<label><span>fps del archivo</span><input id="sprint-ff" type="number" inputmode="decimal" value="30"></label><label><span>fps al grabar</span><input id="sprint-rf" type="number" inputmode="decimal" value="240"></label></div></details></section>
+</main>
+<div id="toast"></div>
+<nav><button data-go="cmj" class="on"><svg viewBox="0 0 24 24"><path d="M12 20V6M6 12l6-6 6 6M5 20h14"/></svg>Salto</button><button data-go="vbt"><svg viewBox="0 0 24 24"><path d="M3 9v6M6 7v10M18 7v10M21 9v6M6 12h12"/></svg>VBT</button><button data-go="sprint"><svg viewBox="0 0 24 24"><circle cx="14" cy="5" r="2"/><path d="M9 21l3-6-3-3 3-4 4 3 3 1M8 10l-3 2"/></svg>Sprint</button></nav>
+<script>
 // Núcleo de detección de repeticiones. y en metros (arriba = positivo), t en segundos.
 function makeAnalyzer(opts){
   const o=Object.assign({minROM:0.15,startV:0.08,minDur:0.15},opts||{});
@@ -78,64 +123,105 @@ function makeAnalyzer(opts){
   return {push,reset};
 }
 
-const $=id=>document.getElementById(id),v=$('v'),ov=$('ov'),ctx=ov.getContext('2d');
-const W=320;let H=180,wk=document.createElement('canvas'),wc=wk.getContext('2d',{willReadFrequently:true});
-let mode='',ref=null,pts=[],scale=null,running=false,pos=null,miss=0,setN=1,reps=[],best=0,an=makeAnalyzer(),t0=null;
-function say(m){$('info').textContent=m}
-$('cam').onclick=async()=>{try{const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720},frameRate:{ideal:60}},audio:false});v.srcObject=s;await v.play();
- const st=s.getVideoTracks()[0].getSettings();H=Math.round(W*v.videoHeight/v.videoWidth);wk.width=W;wk.height=H;ov.width=W;ov.height=H;
- say('Cámara a '+Math.round(st.frameRate||0)+' fps. Ahora elige el marcador.');loop()}catch(e){say('Sin cámara: '+e.message+' (hace falta HTTPS y permiso)')}};
-$('col').onclick=()=>{mode='color';say('Toca el marcador en la imagen')};
-$('cal').onclick=()=>{mode='cal';pts=[];say('Toca el primer extremo')};
-$('go').onclick=()=>{if(!ref||!scale){say('Falta marcador o calibración');return}running=!running;$('go').textContent=running?'Parar':'3 · Iniciar';$('go').className=running?'r':'';an.reset();t0=null;if(running)say('Midiendo… haz la serie')};
-ov.addEventListener('pointerdown',e=>{const r=ov.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*W,y=(e.clientY-r.top)/r.height*H;
- if(mode==='color'){wc.drawImage(v,0,0,W,H);const d=wc.getImageData(Math.max(0,x-2),Math.max(0,y-2),5,5).data;let R=0,G=0,B=0;for(let i=0;i<d.length;i+=4){R+=d[i];G+=d[i+1];B+=d[i+2]}const n=d.length/4;ref=[R/n,G/n,B/n];pos={x,y};mode='';say('Marcador fijado. Ahora calibra.')}
- else if(mode==='cal'){pts.push({x,y});if(pts.length==2){const px=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);scale=($('cm').value/100)/px;mode='';say('Calibrado: '+(scale*100).toFixed(2)+' cm/píxel. Pulsa Iniciar.')}else say('Toca el segundo extremo')}});
-function track(){wc.drawImage(v,0,0,W,H);const tol=+$('tol').value;let x0=0,y0=0,x1=W,y1=H;
- if(pos&&miss<10){x0=Math.max(0,pos.x-60);x1=Math.min(W,pos.x+60);y0=Math.max(0,pos.y-80);y1=Math.min(H,pos.y+80)}
- const w=x1-x0|0,h=y1-y0|0,d=wc.getImageData(x0|0,y0|0,w,h).data;let sx=0,sy=0,n=0;
- for(let i=0,p=0;i<d.length;i+=4,p++){if(Math.abs(d[i]-ref[0])+Math.abs(d[i+1]-ref[1])+Math.abs(d[i+2]-ref[2])<tol){sx+=p%w;sy+=(p/w|0);n++}}
- if(n<4){miss++;return null}miss=0;pos={x:x0+sx/n,y:y0+sy/n};return pos}
-function loop(){const f=(now,md)=>{if(ref){const p=track();ctx.clearRect(0,0,W,H);if(p){ctx.strokeStyle='#3ddc84';ctx.lineWidth=2;ctx.beginPath();ctx.arc(p.x,p.y,8,0,7);ctx.stroke();
-  if(running){const t=(md&&md.mediaTime?md.mediaTime:now/1000);if(t0===null)t0=t;const r=an.push(t-t0,-p.y*scale);if(r)onRep(r)}}
-  else{ctx.fillStyle='#ff6b6b';ctx.fillText('marcador perdido',6,12)}}
-  pts.forEach(q=>{ctx.fillStyle='#ffd400';ctx.fillRect(q.x-3,q.y-3,6,6)});
-  v.requestVideoFrameCallback?v.requestVideoFrameCallback(f):requestAnimationFrame(f)};
- v.requestVideoFrameCallback?v.requestVideoFrameCallback(f):requestAnimationFrame(f)}
-function onRep(r){const n=reps.filter(x=>x.set===setN).length+1;best=Math.max(best,r.mcv);const loss=(best-r.mcv)/best*100;
- reps.push({set:setN,rep:n,load:$('load').value,mcv:r.mcv,mpv:r.mpv,peak:r.peak,rom:r.rom,loss});
- $('big').textContent=r.mcv.toFixed(2).replace('.',',');$('big').className=loss>=+$('thr').value?'bad':'';
- $('tb').insertAdjacentHTML('afterbegin',`<tr class="${loss>=+$('thr').value?'bad':''}"><td>${setN}</td><td>${n}</td><td>${r.mcv.toFixed(2)}</td><td>${r.mpv.toFixed(2)}</td><td>${r.peak.toFixed(2)}</td><td>${loss.toFixed(0)}%</td></tr>`);
- if($('voz').checked&&window.speechSynthesis){let s=r.mcv.toFixed(2).replace('.',',');if(loss>=+$('thr').value)s+='. Pérdida '+loss.toFixed(0)+' por ciento';const u=new SpeechSynthesisUtterance(s);u.lang='es-ES';speechSynthesis.cancel();speechSynthesis.speak(u)}}
-$('newset').onclick=()=>{setN++;best=0;an.reset();t0=null;say('Serie '+setN)};
-$('csv').onclick=()=>{const rows=['serie,rep,carga_kg,vmc_ms,vmp_ms,pico_ms,recorrido_m,perdida_pct',...reps.map(r=>[r.set,r.rep,r.load,r.mcv.toFixed(3),r.mpv.toFixed(3),r.peak.toFixed(3),r.rom.toFixed(3),r.loss.toFixed(1)].join(','))];
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rows.join('\n')],{type:'text/csv'}));a.download='vbt_'+new Date().toISOString().slice(0,16)+'.csv';a.click()};
-
-const secs=document.querySelectorAll('section');
-function go(n){secs.forEach(s=>s.classList.toggle('on',s.id===n));if(n!=='vbt'&&v.srcObject){v.srcObject.getTracks().forEach(t=>t.stop());v.srcObject=null;ref=null;running=false}window.scrollTo(0,0)}
-document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
-function player(p){const V=$(p+'-v'),st={};
- $(p+'-f').onchange=e=>{const f=e.target.files[0];if(f){V.src=URL.createObjectURL(f);V.onloadedmetadata=()=>{V.pause();show()}}};
- const show=()=>{$(p+'-fr').textContent='fotograma '+Math.round(V.currentTime*$(p+'-ff').value)};
- V.addEventListener('timeupdate',show);V.addEventListener('seeked',show);
- document.querySelectorAll('[data-st^="'+p+':"]').forEach(b=>b.onclick=()=>{V.pause();V.currentTime=Math.max(0,V.currentTime+(+b.dataset.st.split(':')[1])/$(p+'-ff').value)});
- const fr=()=>Math.round(V.currentTime*$(p+'-ff').value),rf=()=>+$(p+'-rf').value;
- return{V,fr,rf};}
-const G=9.81;
-(function(){const P=player('cmj');let to=null,rows=[];
- $('cmj-to').onclick=()=>{to=P.fr();$('cmj-res').textContent='Despegue en fotograma '+to+'. Ahora marca aterrizaje.'};
- $('cmj-ld').onclick=()=>{if(to===null){$('cmj-res').textContent='Marca primero el despegue';return}const n=P.fr()-to;if(n<=0){$('cmj-res').textContent='El aterrizaje debe ser posterior';return}
-  const t=n/P.rf(),h=G*t*t/8*100;rows.push({ty:$('cmj-ty').value,n,t,h});to=null;$('cmj-res').textContent=h.toFixed(1)+' cm';
-  $('cmj-tb').insertAdjacentHTML('afterbegin',`<tr><td>${rows.length} ${$('cmj-ty').value}</td><td>${n}</td><td>${t.toFixed(3)}</td><td>${h.toFixed(1)}</td></tr>`)};
- $('cmj-clr').onclick=()=>{rows=[];to=null;$('cmj-tb').innerHTML='';$('cmj-res').textContent='–'};
- $('cmj-csv').onclick=()=>dl('salto.csv',['n,tipo,frames,vuelo_s,altura_cm',...rows.map((r,i)=>[i+1,r.ty,r.n,r.t.toFixed(4),r.h.toFixed(2)].join(','))])})();
-(function(){const P=player('sprint');let s0=null,m=[];
- $('sprint-st').onclick=()=>{s0=P.fr();m=[];$('sprint-tb').innerHTML='';$('sprint-res').textContent='Salida en fotograma '+s0};
- $('sprint-mk').onclick=()=>{if(s0===null){$('sprint-res').textContent='Marca primero la salida';return}const d=+$('sprint-d').value,t=(P.fr()-s0)/P.rf();
-  const pr=m.length?m[m.length-1]:{d:0,t:0};if(t<=pr.t||d<=pr.d){$('sprint-res').textContent='Distancia y tiempo deben ir creciendo';return}
-  const sp=t-pr.t,vel=(d-pr.d)/sp;m.push({d,t,sp,vel});$('sprint-res').textContent=vel.toFixed(2)+' m/s';
-  $('sprint-tb').insertAdjacentHTML('beforeend',`<tr><td>${d}</td><td>${t.toFixed(3)}</td><td>${sp.toFixed(3)}</td><td>${vel.toFixed(2)}</td></tr>`);$('sprint-d').value=d+(m.length>1?d-m[m.length-2].d:5)};
- $('sprint-clr').onclick=()=>{s0=null;m=[];$('sprint-tb').innerHTML='';$('sprint-res').textContent='–'};
- $('sprint-csv').onclick=()=>dl('sprint.csv',['dist_m,tiempo_s,parcial_s,vel_tramo_ms',...m.map(r=>[r.d,r.t.toFixed(4),r.sp.toFixed(4),r.vel.toFixed(3)].join(','))])})();
+const $=id=>document.getElementById(id),G=9.81;
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2200)}
+function buzz(n){try{navigator.vibrate&&navigator.vibrate(n||30)}catch(e){}}
 function dl(n,rows){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rows.join('\n')],{type:'text/csv'}));a.download=n;a.click()}
+/* ajustes persistentes */
+const SK='rend-v2';let S={};try{S=JSON.parse(localStorage.getItem(SK)||'{}')}catch(e){}
+document.querySelectorAll('input[id]:not([type=file]):not([type=range])').forEach(e=>{if(S[e.id]!==undefined){if(e.type==='checkbox')e.checked=S[e.id];else e.value=S[e.id]}
+ e.addEventListener('change',()=>{S[e.id]=e.type==='checkbox'?e.checked:e.value;try{localStorage.setItem(SK,JSON.stringify(S))}catch(x){}})});
+/* navegación */
+let cur='cmj';
+function go(n){if(n===cur)return;if(cur==='vbt')stopCam();cur=n;document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===n));
+ document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.go===n));window.scrollTo(0,0)}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.go));
+/* reproductor fotograma a fotograma */
+function player(p){const V=$(p+'-v'),sl=$(p+'-sl'),ff=()=>Math.max(1,+$(p+'-ff').value||30),rf=()=>Math.max(1,+$(p+'-rf').value||240);let n=0,total=0;
+ const fr=()=>Math.round(V.currentTime*ff());
+ const label=()=>{$(p+'-fr').textContent='Fotograma '+fr()+' de '+total+' · '+(V.currentTime).toFixed(3)+' s'};
+ const seek=k=>{k=Math.max(0,Math.min(total,k));V.currentTime=(k+.5)/ff();sl.value=k};
+ $(p+'-f').onchange=e=>{const f=e.target.files[0];if(!f)return;V.src=URL.createObjectURL(f);V.onloadedmetadata=()=>{total=Math.max(1,Math.floor(V.duration*ff())-1);sl.max=total;$(p+'-st').hidden=false;$(p+'-ctl').hidden=false;seek(0);toast('Vídeo cargado ('+total+' fotogramas)')};V.onerror=()=>toast('No se pudo abrir el vídeo')};
+ ['seeked','timeupdate'].forEach(ev=>V.addEventListener(ev,label));
+ sl.oninput=()=>seek(+sl.value);
+ [...document.querySelectorAll('[data-s^="'+p+':"]')].forEach(b=>{const d=+b.dataset.s.split(':')[1];let h,iv;
+  const step=()=>seek(fr()+d);b.onpointerdown=e=>{e.preventDefault();V.pause();step();h=setTimeout(()=>{iv=setInterval(step,Math.abs(d)>1?90:60)},350)};
+  const end=()=>{clearTimeout(h);clearInterval(iv)};b.onpointerup=b.onpointerleave=b.onpointercancel=end});
+ ff&&$(p+'-ff').addEventListener('change',()=>{if(V.src){total=Math.max(1,Math.floor(V.duration*ff())-1);sl.max=total;seek(fr())}});
+ return{fr,rf,V}}
+/* SALTO */
+(function(){const P=player('cmj');let type='CMJ',marks=[],rows=[];
+ const need=()=>type==='DJ'?['1er contacto','despegue','aterrizaje']:['despegue','aterrizaje'];
+ const btn=()=>{$('cmj-mk').textContent='Marcar '+need()[marks.length];$('cmj-x').textContent=type==='DJ'?'RSI':'Pot. W'};
+ document.querySelectorAll('#cmj-ty .chip').forEach(c=>c.onclick=()=>{document.querySelectorAll('#cmj-ty .chip').forEach(x=>x.classList.remove('on'));c.classList.add('on');type=c.textContent;marks=[];btn()});
+ const draw=()=>{$('cmj-em').hidden=rows.length>0;$('cmj-tb').innerHTML=rows.slice().reverse().map(r=>`<tr><td>${r.ty}</td><td>${r.t.toFixed(3)}</td><td>${r.h.toFixed(1)}</td><td>${r.x}</td></tr>`).join('')};
+ $('cmj-mk').onclick=()=>{const f=P.fr();if(marks.length&&f<=marks[marks.length-1]){toast('Debe ser posterior a la marca anterior');return}marks.push(f);buzz(15);
+  if(marks.length<need().length){btn();toast('Marcado. Ahora '+need()[marks.length]);return}
+  let t,tc=null;if(type==='DJ'){tc=(marks[1]-marks[0])/P.rf();t=(marks[2]-marks[1])/P.rf()}else t=(marks[1]-marks[0])/P.rf();
+  const h=G*t*t/8*100,m=+$('cmj-ms').value||0;let x;if(type==='DJ'){x=(h/100/tc).toFixed(2)}else x=Math.max(0,Math.round(60.7*h+45.3*m-2055));
+  rows.push({ty:type,t,h,x,tc});marks=[];btn();$('cmj-res').textContent=h.toFixed(1);$('cmj-sub').textContent=type==='DJ'?'cm · contacto '+(tc*1000).toFixed(0)+' ms · RSI '+x:'cm de altura';draw();buzz([20,40,20])};
+ $('cmj-un').onclick=()=>{if(marks.length)marks.pop();else rows.pop();btn();draw();toast('Deshecho')};
+ $('cmj-clr').onclick=()=>{rows=[];marks=[];btn();draw();$('cmj-res').textContent='–'};
+ $('cmj-csv').onclick=()=>dl('salto.csv',['n,tipo,vuelo_s,altura_cm,extra',...rows.map((r,i)=>[i+1,r.ty,r.t.toFixed(4),r.h.toFixed(2),r.x].join(','))]);btn();draw()})();
+/* SPRINT */
+(function(){const P=player('sprint');let s0=null,m=[];
+ const chips=[...document.querySelectorAll('#sprint-ch .chip')];chips.forEach(c=>c.onclick=()=>{$('sprint-d').value=c.textContent;sync()});
+ const sync=()=>chips.forEach(c=>c.classList.toggle('on',c.textContent===$('sprint-d').value));$('sprint-d').oninput=sync;sync();
+ const fit=()=>{const el=$('sprint-fit');if(m.length<3){el.hidden=true;return}
+  const pts=[{d:0,t:0},...m];let best=null;for(let tau=.2;tau<=2.5;tau+=.01){let a=0,b=0;const f=pts.map(p=>p.t+tau*(Math.exp(-p.t/tau)-1));for(let i=1;i<pts.length;i++){a+=f[i]*pts[i].d;b+=f[i]*f[i]}const V=a/b;let e=0;for(let i=1;i<pts.length;i++)e+=Math.pow(pts[i].d-V*f[i],2);if(!best||e<best.e)best={e,V,tau}}
+  const rmse=Math.sqrt(best.e/m.length),A=best.V/best.tau;el.hidden=false;el.innerHTML=`<div class="grid"><div class="res" style="padding:4px"><b>${best.V.toFixed(2)}</b><small>Vmáx estimada (m/s)</small></div><div class="res" style="padding:4px"><b>${best.tau.toFixed(2)}</b><small>τ (s)</small></div><div class="res" style="padding:4px"><b>${A.toFixed(1)}</b><small>Aceleración inicial (m/s²)</small></div></div><div class="hint">Ajuste monoexponencial de ${m.length} marcas. Error del ajuste ${(rmse*100).toFixed(0)} cm${m.length<5?' · con pocas marcas es poco fiable':''}.</div>`};
+ const draw=()=>{$('sprint-em').hidden=m.length>0;$('sprint-tb').innerHTML=m.map(r=>`<tr><td>${r.d}</td><td>${r.t.toFixed(3)}</td><td>${r.sp.toFixed(3)}</td><td>${r.v.toFixed(2)}</td></tr>`).join('');fit()};
+ $('sprint-st0').onclick=()=>{s0=P.fr();m=[];$('sprint-mk').disabled=false;$('sprint-res').textContent='–';$('sprint-d').value=5;sync();draw();buzz(20);toast('Salida en fotograma '+s0)};
+ $('sprint-mk').onclick=()=>{const d=+$('sprint-d').value,t=(P.fr()-s0)/P.rf(),pr=m.length?m[m.length-1]:{d:0,t:0};
+  if(!(d>pr.d)||!(t>pr.t)){toast('Distancia y tiempo deben ir creciendo');return}
+  const sp=t-pr.t,v=(d-pr.d)/sp;m.push({d,t,sp,v});buzz(15);$('sprint-res').textContent=v.toFixed(2);$('sprint-sub').textContent='m/s · tramo '+pr.d+'–'+d+' m';
+  const step=m.length>1?d-pr.d:5;$('sprint-d').value=d+step;sync();draw()};
+ $('sprint-un').onclick=()=>{if(m.length){const l=m.pop();$('sprint-d').value=l.d;sync()}else{s0=null;$('sprint-mk').disabled=true}draw();toast('Deshecho')};
+ $('sprint-clr').onclick=()=>{s0=null;m=[];$('sprint-mk').disabled=true;$('sprint-res').textContent='–';draw()};
+ $('sprint-csv').onclick=()=>dl('sprint.csv',['dist_m,tiempo_s,parcial_s,vel_tramo_ms',...m.map(r=>[r.d,r.t.toFixed(4),r.sp.toFixed(4),r.v.toFixed(3)].join(','))]);draw()})();
+/* VBT EN DIRECTO */
+const v=$('v'),ov=$('ov'),ctx=ov.getContext('2d');const W=320;let H=180;const wk=document.createElement('canvas'),wc=wk.getContext('2d',{willReadFrequently:true});
+let mode='',ref=null,pts=[],scale=null,running=false,pos=null,miss=0,setN=1,reps=[],best=0,an=makeAnalyzer(),t0=null,wl=null,cd=0,fc=0,fT=0,fps=0;
+const pill=(id,ok)=>$(id).classList.toggle('ok',ok);
+const info=m=>$('info').textContent=m;
+async function startCam(){try{const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:60}},audio:false});v.srcObject=s;await v.play();
+ H=Math.round(W*v.videoHeight/v.videoWidth);wk.width=W;wk.height=H;ov.width=W;ov.height=H;pill('p-cam',true);$('col').disabled=false;$('cal').disabled=false;$('cam').textContent='Cámara activa';$('cam').disabled=true;info('Toca «Elegir marcador» y luego el punto de color.');loop()}
+ catch(e){info('No se pudo abrir la cámara: '+e.message+'. Revisa el permiso del navegador.')}}
+function stopCam(){running=false;if(v.srcObject){v.srcObject.getTracks().forEach(t=>t.stop());v.srcObject=null}pill('p-cam',false);$('cam').disabled=false;$('cam').textContent='Activar cámara';$('col').disabled=true;$('cal').disabled=true;ready();rel()}
+async function lock(){try{if(navigator.wakeLock)wl=await navigator.wakeLock.request('screen')}catch(e){}}function rel(){try{wl&&wl.release();wl=null}catch(e){}}
+$('cam').onclick=startCam;
+$('col').onclick=()=>{mode='color';info('Toca el marcador en la imagen.')};
+$('cal').onclick=()=>{mode='cal';pts=[];info('Toca el primer extremo del objeto de medida conocida.')};
+function ready(){$('go').disabled=!(ref&&scale&&v.srcObject)}
+ov.addEventListener('pointerdown',e=>{const r=ov.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*W,y=(e.clientY-r.top)/r.height*H;
+ if(mode==='color'){wc.drawImage(v,0,0,W,H);const d=wc.getImageData(Math.max(0,x-2)|0,Math.max(0,y-2)|0,5,5).data;let R=0,G2=0,B=0;for(let i=0;i<d.length;i+=4){R+=d[i];G2+=d[i+1];B+=d[i+2]}const n=d.length/4;ref=[R/n,G2/n,B/n];pos={x,y};miss=0;mode='';pill('p-col',true);buzz(15);info('Marcador fijado'+(scale?'. Listo.':'. Ahora calibra.'));ready()}
+ else if(mode==='cal'){pts.push({x,y});buzz(10);if(pts.length===2){const px=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);if(px<8){pts=[];info('Puntos demasiado juntos. Repite.');return}scale=(+$('cm').value/100)/px;mode='';pill('p-cal',true);info('Calibrado: '+(scale*100).toFixed(2)+' cm por píxel de análisis.');ready()}else info('Toca el segundo extremo.')}});
+function track(){wc.drawImage(v,0,0,W,H);const tol=+$('tol').value||90;let x0=0,y0=0,x1=W,y1=H;
+ if(pos&&miss<8){x0=Math.max(0,pos.x-50|0);x1=Math.min(W,pos.x+50|0);y0=Math.max(0,pos.y-70|0);y1=Math.min(H,pos.y+70|0)}
+ const w=x1-x0,h=y1-y0;if(w<2||h<2)return null;const d=wc.getImageData(x0,y0,w,h).data;let sx=0,sy=0,n=0;const r0=ref[0],g0=ref[1],b0=ref[2];
+ for(let i=0,p=0;i<d.length;i+=4,p++){if(Math.abs(d[i]-r0)+Math.abs(d[i+1]-g0)+Math.abs(d[i+2]-b0)<tol){sx+=p%w;sy+=(p/w|0);n++}}
+ if(n<4){miss++;return null}miss=0;return pos={x:x0+sx/n,y:y0+sy/n}}
+function loop(){const f=(now,md)=>{if(!v.srcObject)return;
+ fc++;if(now-fT>1000){fps=fc*1000/(now-fT);fc=0;fT=now;$('fpsl').textContent=Math.round(fps)+' fps'}
+ ctx.clearRect(0,0,W,H);pts.forEach(q=>{ctx.fillStyle='#fbbf24';ctx.fillRect(q.x-3,q.y-3,6,6)});if(pts.length===2){ctx.strokeStyle='#fbbf24';ctx.beginPath();ctx.moveTo(pts[0].x,pts[0].y);ctx.lineTo(pts[1].x,pts[1].y);ctx.stroke()}
+ if(ref){const p=track();if(p){ctx.strokeStyle=running?'#34d399':'#60a5fa';ctx.lineWidth=2;ctx.beginPath();ctx.arc(p.x,p.y,8,0,7);ctx.stroke();
+  if(running&&cd<=0){const t=(md&&md.mediaTime?md.mediaTime:now/1000);if(t0===null)t0=t;const r=an.push(t-t0,-p.y*scale);if(r)onRep(r)}}
+  else if(running){ctx.fillStyle='#f87171';ctx.font='11px sans-serif';ctx.fillText('marcador perdido',6,14)}}
+ v.requestVideoFrameCallback?v.requestVideoFrameCallback(f):requestAnimationFrame(f)};
+ v.requestVideoFrameCallback?v.requestVideoFrameCallback(f):requestAnimationFrame(f)}
+$('go').onclick=async()=>{if(running){running=false;$('go').textContent='Iniciar serie';$('go').className='';rel();info('Serie detenida.');return}
+ an.reset();t0=null;cd=3;running=true;$('go').textContent='Parar';$('go').className='bad';lock();
+ const tick=()=>{if(!running)return;if(cd>0){$('big').textContent=cd;info('Prepárate…');cd--;buzz(20);setTimeout(tick,1000)}else{$('big').textContent='GO';info('Midiendo… haz la serie.')}};tick()};
+const col=l=>l>=+$('thr').value?'bad':'';
+function onRep(r){const n=reps.filter(x=>x.set===setN).length+1;best=Math.max(best,r.mcv);const loss=(best-r.mcv)/best*100;
+ reps.push({set:setN,rep:n,load:$('load').value,mcv:r.mcv,mpv:r.mpv,peak:r.peak,rom:r.rom,loss});buzz([30,30,30]);
+ $('big').textContent=r.mcv.toFixed(2).replace('.',',');$('big').style.color=loss>=+$('thr').value?'#f87171':loss>=+$('thr').value/2?'#fbbf24':'#34d399';drawSet();
+ if($('voz').checked&&window.speechSynthesis){let s=r.mcv.toFixed(2).replace('.',',');if(loss>=+$('thr').value)s+='. Pérdida '+loss.toFixed(0)+' por ciento';const u=new SpeechSynthesisUtterance(s);u.lang='es-ES';speechSynthesis.cancel();speechSynthesis.speak(u)}}
+function drawSet(){const rs=reps.filter(x=>x.set===setN);$('hud2').textContent='Serie '+setN;$('vem').hidden=rs.length>0;
+ $('tb').innerHTML=rs.slice().reverse().map(r=>`<tr class="${col(r.loss)}"><td>${r.rep}</td><td>${r.mcv.toFixed(2)}</td><td>${r.mpv.toFixed(2)}</td><td>${r.peak.toFixed(2)}</td><td>${r.loss.toFixed(0)}%</td></tr>`).join('');
+ const mean=rs.length?rs.reduce((a,r)=>a+r.mcv,0)/rs.length:0,last=rs.length?rs[rs.length-1].loss:0;
+ $('sum').innerHTML=rs.length?`<div class="res" style="padding:2px"><b>${rs.length}</b><small>reps</small></div><div class="res" style="padding:2px"><b>${mean.toFixed(2)}</b><small>VMC media</small></div><div class="res" style="padding:2px"><b>${last.toFixed(0)}%</b><small>pérdida actual</small></div>`:''}
+$('newset').onclick=()=>{setN++;best=0;an.reset();t0=null;$('big').textContent='–';drawSet();toast('Serie '+setN)};
+$('csv').onclick=()=>dl('vbt_'+new Date().toISOString().slice(0,16)+'.csv',['serie,rep,carga_kg,vmc_ms,vmp_ms,pico_ms,recorrido_m,perdida_pct',...reps.map(r=>[r.set,r.rep,r.load,r.mcv.toFixed(3),r.mpv.toFixed(3),r.peak.toFixed(3),r.rom.toFixed(3),r.loss.toFixed(1)].join(','))]);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&running)lock()});
 </script></body></html>
