@@ -139,23 +139,42 @@ function go(n){if(n===cur)return;if(cur==='vbt')stopCam();cur=n;document.querySe
  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.go===n));window.scrollTo(0,0)}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.go));
 /* reproductor fotograma a fotograma */
+// Lee los fps reales de la pista de vídeo de un MP4/MOV sin reproducirlo (tabla stts).
+async function mp4fps(file){
+ const rd=async(a,b)=>new DataView(await file.slice(a,Math.min(b,file.size)).arrayBuffer());
+ const tag=(dv,o)=>String.fromCharCode(dv.getUint8(o),dv.getUint8(o+1),dv.getUint8(o+2),dv.getUint8(o+3));
+ let off=0,moov=null;
+ while(off<file.size-8){const h=await rd(off,off+16);let sz=h.getUint32(0),t=tag(h,4),hd=8;
+  if(sz===1){sz=Number(h.getBigUint64(8));hd=16}else if(sz===0)sz=file.size-off;
+  if(sz<hd)break;if(t==='moov'){moov=await rd(off+hd,off+sz);break}off+=sz}
+ if(!moov)return null;
+ const kids=(dv,s,e)=>{const r=[];let o=s;while(o+8<=e){let sz=dv.getUint32(o),hd=8;if(sz===1){sz=Number(dv.getBigUint64(o+8));hd=16}if(sz<hd)break;r.push({t:tag(dv,o+4),s:o+hd,e:Math.min(e,o+sz)});o+=sz}return r};
+ const find=(dv,n,p)=>kids(dv,n.s,n.e).find(k=>k.t===p);
+ for(const trak of kids(moov,0,moov.byteLength).filter(k=>k.t==='trak')){
+  const mdia=find(moov,trak,'mdia');if(!mdia)continue;const hdlr=find(moov,mdia,'hdlr');
+  if(!hdlr||tag(moov,hdlr.s+8)!=='vide')continue;
+  const mdhd=find(moov,mdia,'mdhd'),ver=moov.getUint8(mdhd.s),ts=moov.getUint32(mdhd.s+(ver===1?20:12));
+  const minf=find(moov,mdia,'minf'),stbl=find(moov,minf,'stbl'),stts=find(moov,stbl,'stts');
+  const n=moov.getUint32(stts.s+4);let cnt={},tot=0,dur=0;
+  for(let i=0;i<n;i++){const c=moov.getUint32(stts.s+8+i*8),d=moov.getUint32(stts.s+12+i*8);cnt[d]=(cnt[d]||0)+c;tot+=c;dur+=c*d}
+  const dom=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0];
+  return{fps:ts/dom,avg:tot/(dur/ts),frames:tot,dur:dur/ts}}
+ return null}
+
 function player(p){const V=$(p+'-v'),sl=$(p+'-sl'),ff=()=>Math.max(1,+$(p+'-ff').value||30),rf=()=>Math.max(1,+$(p+'-rf').value||240);let n=0,total=0;
  const fr=()=>Math.round(V.currentTime*ff());
  const label=()=>{$(p+'-fr').textContent='Fotograma '+fr()+' de '+total+' · '+(V.currentTime).toFixed(3)+' s'};
  const seek=k=>{k=Math.max(0,Math.min(total,k));V.currentTime=(k+.5)/ff();sl.value=k};
- $(p+'-f').onchange=e=>{const f=e.target.files[0];if(!f)return;V.src=URL.createObjectURL(f);V.onloadedmetadata=()=>{$(p+'-st').hidden=false;$(p+'-ctl').hidden=false;detect()};V.onerror=()=>toast('No se pudo abrir el vídeo')};
+ $(p+'-f').onchange=e=>{const f=e.target.files[0];if(!f)return;file=f;V.src=URL.createObjectURL(f);V.onloadedmetadata=()=>{$(p+'-st').hidden=false;$(p+'-ctl').hidden=false;detect()};V.onerror=()=>toast('No se pudo abrir el vídeo')};
 
  const setFps=(d)=>{const el=$(p+'-ff');el.value=d;total=Math.max(1,Math.floor(V.duration*ff())-1);sl.max=total;seek(0)};
- function detect(){total=Math.max(1,Math.floor(V.duration*ff())-1);sl.max=total;seek(0);
-  if(!V.requestVideoFrameCallback){toast('Pon los fps del archivo en Ajustes');return}
-  toast('Detectando fps…');const ts=[];let done=false;
-  const fin=()=>{if(done)return;done=true;V.pause();const d=[];for(let i=1;i<ts.length;i++){const x=ts[i]-ts[i-1];if(x>1e-4)d.push(x)}
-   if(d.length<4){setFps(+$(p+'-ff').value||30);toast('No pude detectar los fps. Revísalos en Ajustes');return}
-   d.sort((a,b)=>a-b);const f=Math.round(1/d[d.length>>1]);setFps(f);
-   if(f>=100){$(p+'-rf').value=f;toast('Detectado: '+f+' fps')}else toast('Detectado: '+f+' fps en el archivo. Si grabaste en cámara lenta, pon los fps al grabar en Ajustes');
-   try{S[p+'-ff']=f;localStorage.setItem(SK,JSON.stringify(S))}catch(e){}};
-  const cb=(n,md)=>{ts.push(md.mediaTime);if(ts.length>=24)fin();else if(!done)V.requestVideoFrameCallback(cb)};
-  V.currentTime=0;V.playbackRate=1;V.requestVideoFrameCallback(cb);V.play().catch(()=>fin());setTimeout(fin,2500)}
+ let file=null;
+ async function detect(){total=Math.max(1,Math.floor(V.duration*ff())-1);sl.max=total;seek(0);let r=null;try{r=await mp4fps(file)}catch(e){}
+  if(!r||!(r.fps>=5&&r.fps<=1000)){toast('No pude leer los fps de este archivo. Ponlos a mano en Ajustes');return}
+  const f=Math.round(r.fps*100)/100;setFps(f);
+  if(f>=100){$(p+'-rf').value=f;toast('Detectado: '+f+' fps reales')}
+  else toast('Archivo a '+f+' fps. Si grabaste en cámara lenta, pon «fps al grabar» en Ajustes');
+  try{S[p+'-ff']=String(f);if(f>=100)S[p+'-rf']=String(f);localStorage.setItem(SK,JSON.stringify(S))}catch(e){}}
  ['seeked','timeupdate'].forEach(ev=>V.addEventListener(ev,label));
  sl.oninput=()=>seek(+sl.value);
  [...document.querySelectorAll('[data-s^="'+p+':"]')].forEach(b=>{const d=+b.dataset.s.split(':')[1];let h,iv;
