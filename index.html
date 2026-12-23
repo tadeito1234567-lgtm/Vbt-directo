@@ -44,6 +44,8 @@ details summary{color:var(--mut);font-size:14px;padding:6px 2px}
 <div class="card stick" id="cmj-ctl" hidden>
 <input type="range" id="cmj-sl" min="0" value="0" step="1"><div class="btns arrows" style="margin:6px 0"><button class="sec" data-s="cmj:-10">−10</button><button class="sec" data-s="cmj:-1">◀</button><button class="sec" data-s="cmj:1">▶</button><button class="sec" data-s="cmj:10">+10</button></div>
 <div class="hint" id="cmj-fr" style="text-align:center"></div>
+<button class="sec" id="cmj-auto" style="width:100%;margin-bottom:8px">Detectar despegue y aterrizaje automáticamente</button>
+<div id="cmj-prop" class="hint" hidden></div>
 <div class="chips" id="cmj-ty"><button class="chip on">CMJ</button><button class="chip">SJ</button><button class="chip">Abalakov</button><button class="chip">DJ</button></div>
 <button id="cmj-mk" style="width:100%">Marcar despegue</button>
 <div class="btns" style="margin-top:8px"><button class="sec" id="cmj-un">Deshacer</button></div></div>
@@ -181,19 +183,60 @@ function player(p){const V=$(p+'-v'),sl=$(p+'-sl'),ff=()=>Math.max(1,+$(p+'-ff')
   const step=()=>seek(fr()+d);b.onpointerdown=e=>{e.preventDefault();V.pause();step();h=setTimeout(()=>{iv=setInterval(step,Math.abs(d)>1?90:60)},350)};
   const end=()=>{clearTimeout(h);clearInterval(iv)};b.onpointerup=b.onpointerleave=b.onpointercancel=end});
  ff&&$(p+'-ff').addEventListener('change',()=>{if(V.src){total=Math.max(1,Math.floor(V.duration*ff())-1);sl.max=total;seek(fr())}});
- return{fr,rf,V}}
+ return{fr,rf,V,seek,total:()=>total,ff}}
 document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'&&e.target.type!=='range')return;const m={ArrowLeft:-1,ArrowRight:1}[e.key];if(!m||(cur!=='cmj'&&cur!=='sprint'))return;const b=document.querySelector('[data-s="'+cur+':'+m*(e.shiftKey?10:1)+'"]');if(b){e.preventDefault();b.dispatchEvent(new PointerEvent('pointerdown'));b.dispatchEvent(new PointerEvent('pointerup'))}});
+
+/* Detección automática de despegue y aterrizaje (pose en el navegador, MediaPipe) */
+let LM=null;
+async function getLM(){if(LM)return LM;const base='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+ const mod=await import(base+'/vision_bundle.mjs');const fs=await mod.FilesetResolver.forVisionTasks(base+'/wasm');
+ const mk=d=>mod.PoseLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',delegate:d},runningMode:'IMAGE',numPoses:1});
+ try{LM=await mk('GPU')}catch(e){LM=await mk('CPU')}return LM}
+function footSample(res){const l=res.landmarks&&res.landmarks[0];if(!l)return null;const f=[29,30,31,32].map(i=>l[i]).filter(p=>p&&(p.visibility===undefined||p.visibility>.3));if(!f.length)return null;
+ const y=f.reduce((a,p)=>a+p.y,0)/f.length,hip=(l[23].y+l[24].y)/2,ank=(l[27].y+l[28].y)/2;return{y,L:Math.abs(ank-hip)}}
+const med=a=>{const b=a.slice().sort((x,y)=>x-y);return b[b.length>>1]};
+async function autoJump(P,onprog){const lm=await getLM(),V=P.V,ff=P.ff(),T=P.total();
+ const grab=k=>new Promise(r=>{const h=()=>{V.removeEventListener('seeked',h);r()};V.addEventListener('seeked',h);V.currentTime=(k+.5)/ff});
+ const sample=async k=>{await grab(k);return footSample(lm.detect(V))};
+ const stride=Math.max(1,Math.round(ff/30)),co=[];
+ for(let k=0;k<=T;k+=stride){const s=await sample(k);if(s)co.push({k,...s});onprog(Math.round(k/T*60))}
+ if(co.length<8)return null;
+ const L=med(co.map(c=>c.L)),ys=co.map(c=>c.y).sort((a,b)=>a-b),base=ys[Math.floor(ys.length*.85)];
+ const run=(arr,thr)=>{let best=null,cur=null;arr.forEach((c,i)=>{if(c.y<base-thr){if(!cur)cur={a:i,b:i};else cur.b=i;if(!best||cur.b-cur.a>best.b-best.a)best={...cur}}else cur=null});return best};
+ const r0=run(co,.06*L);if(!r0)return null;
+ const pad=Math.round(.3*ff),k0=Math.max(0,co[r0.a].k-pad),k1=Math.min(T,co[r0.b].k+pad),fine=[];
+ for(let k=k0;k<=k1;k++){const s=await sample(k);if(s)fine.push({k,...s});onprog(60+Math.round((k-k0)/(k1-k0+1)*40))}
+ const fy=fine.map(c=>c.y),outside=fine.filter(c=>c.y>base-.02*L).map(c=>c.y),b2=outside.length>3?med(outside):base;
+ const r1=run(fine,.04*L);if(!r1)return null;const seg=fine.slice(r1.a,r1.b+1);if(seg.length<4)return null;
+ // parábola y=c0+c1·t+c2·t² por mínimos cuadrados (t en s)
+ const t0=seg[0].k/ff,X=seg.map(p=>p.k/ff-t0),Y=seg.map(p=>p.y);const n=X.length;
+ const S=(f)=>X.reduce((a,x,i)=>a+f(x,Y[i]),0);const A=[[n,S(x=>x),S(x=>x*x)],[S(x=>x),S(x=>x*x),S(x=>x**3)],[S(x=>x*x),S(x=>x**3),S(x=>x**4)]],B=[S((x,y)=>y),S((x,y)=>x*y),S((x,y)=>x*x*y)];
+ const solve=()=>{const M=A.map((r,i)=>[...r,B[i]]);for(let i=0;i<3;i++){let p=i;for(let j=i+1;j<3;j++)if(Math.abs(M[j][i])>Math.abs(M[p][i]))p=j;[M[i],M[p]]=[M[p],M[i]];for(let j=i+1;j<3;j++){const f=M[j][i]/M[i][i];for(let c=i;c<4;c++)M[j][c]-=f*M[i][c]}}
+  const c=[0,0,0];for(let i=2;i>=0;i--){c[i]=(M[i][3]-(i<2?M[i][i+1]*c[i+1]:0)-(i<1?M[i][2]*c[2]:0))/M[i][i]}return c};
+ const [c0,c1,c2]=solve();let to=seg[0].k,ld=seg[seg.length-1].k,fitted=false;
+ if(c2>0){const cc=c0-b2,d=c1*c1-4*c2*cc;if(d>0){const q=Math.sqrt(d),ta=(-c1-q)/(2*c2),tb=(-c1+q)/(2*c2);const ka=Math.round((t0+ta)*ff),kb=Math.round((t0+tb)*ff);if(kb>ka&&Math.abs(ka-to)<=.1*ff&&Math.abs(kb-ld)<=.1*ff){to=ka;ld=kb;fitted=true}}}
+ return{to,ld,fitted}}
 /* SALTO */
 (function(){const P=player('cmj');let type='CMJ',marks=[],rows=[];
  const need=()=>type==='DJ'?['1er contacto','despegue','aterrizaje']:['despegue','aterrizaje'];
  const btn=()=>{$('cmj-mk').textContent='Marcar '+need()[marks.length];$('cmj-x').textContent=type==='DJ'?'RSI':'Pot. W'};
  document.querySelectorAll('#cmj-ty .chip').forEach(c=>c.onclick=()=>{document.querySelectorAll('#cmj-ty .chip').forEach(x=>x.classList.remove('on'));c.classList.add('on');type=c.textContent;marks=[];btn()});
  const draw=()=>{$('cmj-em').hidden=rows.length>0;$('cmj-tb').innerHTML=rows.slice().reverse().map(r=>`<tr><td>${r.ty}</td><td>${r.t.toFixed(3)}</td><td>${r.h.toFixed(1)}</td><td>${r.x}</td></tr>`).join('')};
+ let prop=null;const pr=$('cmj-prop');
+ $('cmj-auto').onclick=async()=>{const b=$('cmj-auto');b.disabled=true;const old=b.textContent;pr.hidden=true;
+  try{b.textContent='Cargando detector…';const r=await autoJump(P,p=>b.textContent='Analizando '+p+'%');
+   if(!r){toast('No detecté un salto claro. Márcalo a mano');}else{prop=r;pr.hidden=false;
+    pr.innerHTML=`Propuesta: despegue en fotograma <b>${r.to}</b>, aterrizaje en <b>${r.ld}</b> (${((r.ld-r.to)/P.rf()).toFixed(3)} s). Compruébalo con las flechas.<div class="btns" style="margin-top:8px"><button class="sec" id="cp-to">Ver despegue</button><button class="sec" id="cp-ld">Ver aterrizaje</button><button id="cp-ok">Usar</button></div>`;
+    $('cp-to').onclick=()=>{P.V.pause();P.seek(prop.to)};$('cp-ld').onclick=()=>{P.V.pause();P.seek(prop.ld)};
+    $('cp-ok').onclick=()=>{if(type==='DJ'){toast('En DJ marca a mano (hace falta el contacto)');return}marks=[prop.to,prop.ld];finish();pr.hidden=true};P.seek(r.to);toast('Revisa los fotogramas propuestos')}}
+  catch(e){toast('No se pudo cargar el detector (hace falta internet). Usa el modo manual')}
+  b.disabled=false;b.textContent=old};
  $('cmj-mk').onclick=()=>{const f=P.fr();if(marks.length&&f<=marks[marks.length-1]){toast('Debe ser posterior a la marca anterior');return}marks.push(f);buzz(15);
   if(marks.length<need().length){btn();toast('Marcado. Ahora '+need()[marks.length]);return}
-  let t,tc=null;if(type==='DJ'){tc=(marks[1]-marks[0])/P.rf();t=(marks[2]-marks[1])/P.rf()}else t=(marks[1]-marks[0])/P.rf();
+  finish()};
+ function finish(){let t,tc=null;if(type==='DJ'){tc=(marks[1]-marks[0])/P.rf();t=(marks[2]-marks[1])/P.rf()}else t=(marks[1]-marks[0])/P.rf();
   const h=G*t*t/8*100,m=+$('cmj-ms').value||0;let x;if(type==='DJ'){x=(h/100/tc).toFixed(2)}else x=Math.max(0,Math.round(60.7*h+45.3*m-2055));
-  rows.push({ty:type,t,h,x,tc});marks=[];btn();$('cmj-res').textContent=h.toFixed(1);$('cmj-sub').textContent=type==='DJ'?'cm · contacto '+(tc*1000).toFixed(0)+' ms · RSI '+x:'cm de altura';draw();buzz([20,40,20])};
+  rows.push({ty:type,t,h,x,tc});marks=[];btn();$('cmj-res').textContent=h.toFixed(1);$('cmj-sub').textContent=type==='DJ'?'cm · contacto '+(tc*1000).toFixed(0)+' ms · RSI '+x:'cm de altura';draw();buzz([20,40,20])}
  $('cmj-un').onclick=()=>{if(marks.length)marks.pop();else rows.pop();btn();draw();toast('Deshecho')};
  $('cmj-clr').onclick=()=>{rows=[];marks=[];btn();draw();$('cmj-res').textContent='–'};
  $('cmj-csv').onclick=()=>dl('salto.csv',['n,tipo,vuelo_s,altura_cm,extra',...rows.map((r,i)=>[i+1,r.ty,r.t.toFixed(4),r.h.toFixed(2),r.x].join(','))]);btn();draw()})();
